@@ -2,11 +2,28 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
-#[cfg(test)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub type Colors = BTreeMap<String, String>;
+
+pub fn home() -> PathBuf {
+    PathBuf::from(std::env::var("HOME").unwrap_or_default())
+}
+
+/// `$XDG_STATE_HOME/thm` (default `~/.local/state/thm`).
+pub fn state_dir() -> PathBuf {
+    std::env::var("XDG_STATE_HOME").ok().filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".local/state"))
+        .join("thm")
+}
+
+pub fn cache_dir() -> PathBuf {
+    std::env::var("XDG_CACHE_HOME").ok().filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".cache"))
+        .join("thm")
+}
 
 /// Temp dir helper shared by unit tests in this crate.
 #[cfg(test)]

@@ -74,11 +74,22 @@ deleted:
 thm set <wallpaper> [--light]   # extract, write state files, reload everything
 thm current                     # show the active wallpaper + palette swatches
 thm show <wallpaper> [--light]  # preview the palette without applying it
+thm-picker [--show]             # resident GUI: tray icon toggles a thumbnail grid
 ```
 
+### Wallpaper picker (`thm-picker`)
+
+A small daemon that puts an icon in your tray (XEmbed — works with polybar's tray
+module). Left-click toggles a thumbnail grid of every image in your wallpaper
+directory; clicking a wallpaper applies it — palette, desktop background and reloads —
+via `thm set`. `Change…` opens a directory picker (the choice is remembered in
+`~/.config/thm/picker.toml`); `Refresh` rescans. Closing the window hides it (the
+process stays resident, so it reopens instantly); `killall thm-picker` quits.
+
 Typical one-time setup: point alacritty at the import, polybar at the include, patch
-`xmonad.hs` once to read XResources, and make sure `~/.local/bin` is on your `PATH` for
-the dmenu wrapper. See the docs for the exact lines.
+`xmonad.hs` once to read XResources, add `~/.local/bin/thm-picker &` to your xinitrc,
+and make sure `~/.local/bin` is on your `PATH` for the binaries and the dmenu wrapper.
+See the docs for the exact lines.
 
 ## Building
 

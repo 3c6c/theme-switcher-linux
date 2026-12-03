@@ -1,37 +1,15 @@
-//! thm — wallpaper-driven theme switcher. See docs/superpowers/specs/.
+//! thm — wallpaper-driven theme switcher CLI. See docs/superpowers/specs/.
 
-mod color;
-mod edit;
-mod extract;
-mod hooks;
-mod state;
+use thm::{color, edit, extract, hooks, state};
 
 use extract::Colors;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const USAGE: &str = "usage: thm set <wallpaper> [--light]\n       thm current\n       thm show <wallpaper> [--light]";
-
-fn home() -> PathBuf {
-    PathBuf::from(std::env::var("HOME").unwrap_or_default())
-}
-
-fn state_dir() -> PathBuf {
-    std::env::var("XDG_STATE_HOME").ok().filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".local/state"))
-        .join("thm")
-}
-
-fn cache_dir() -> PathBuf {
-    std::env::var("XDG_CACHE_HOME").ok().filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join(".cache"))
-        .join("thm")
-}
+const USAGE: &str = "usage: thm set <wallpaper> [--light]\n       thm current\n       thm show <wallpaper> [--light]\n       thm-picker [--show]";
 
 fn cfg(rel: &str) -> PathBuf {
-    home().join(".config").join(rel)
+    state::home().join(".config").join(rel)
 }
 
 /// First `bin` on PATH that isn't `except` (avoids catching our own dmenu wrapper).
@@ -68,7 +46,7 @@ fn alacritty_map() -> Vec<(&'static str, &'static str)> {
 }
 
 fn palette_for(wp: &Path, light: bool) -> Result<Colors, String> {
-    let cdir = cache_dir();
+    let cdir = state::cache_dir();
     if let Some(c) = state::cache_lookup(&cdir, wp, light) {
         return Ok(c);
     }
@@ -104,7 +82,7 @@ fn set_wallpaper(wp: &Path) {
 fn set(args: &[String]) -> Result<(), String> {
     let light = args.iter().any(|a| a == "--light");
     let wp = wallpaper_arg(args)?;
-    let sdir = state_dir();
+    let sdir = state::state_dir();
     let colors = palette_for(&wp, light)?;
     state::write_state(&sdir, &wp, light, &colors).map_err(|e| e.to_string())?;
 
@@ -135,7 +113,7 @@ fn set(args: &[String]) -> Result<(), String> {
             eprintln!("thm: warning: {} missing, skipped", p.display());
         }
     }
-    let wrapper = home().join(".local/bin/dmenu");
+    let wrapper = state::home().join(".local/bin/dmenu");
     match which("dmenu", &wrapper) {
         Some(real) => {
             if !edit::ensure_dmenu_wrapper(&wrapper, &real)? {
@@ -151,7 +129,7 @@ fn set(args: &[String]) -> Result<(), String> {
 }
 
 fn current() -> Result<(), String> {
-    let sdir = state_dir();
+    let sdir = state::state_dir();
     let cur = std::fs::read_to_string(sdir.join("current")).map_err(|_| "no theme applied yet".to_string())?;
     let mut lines = cur.lines();
     let wp = lines.next().unwrap_or("").to_string();
