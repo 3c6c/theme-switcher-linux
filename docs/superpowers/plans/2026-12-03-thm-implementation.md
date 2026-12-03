@@ -171,27 +171,31 @@ pub fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
     (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
 }
 
-/// Raise brightness (then wash toward white) until the color reads against `bg`.
+/// Raise (dark bg) or lower (light bg) brightness, then wash toward the opposite
+/// pole, until the color reads against `bg`. Callers pass s already raised as needed;
+/// no saturation floor here so the neutral fallback stays gray.
 pub fn readable(h: f64, s: f64, v: f64, bg: Rgb, min: f64) -> Rgb {
-    let (mut s, mut v) = (s.clamp(0.62, 0.95), v);
+    let (mut s, mut v) = (s.min(0.95), v);
+    let light_bg = lum(bg) > 0.5;
     for _ in 0..40 {
         let c = from_hsv(h, s, v);
         if contrast(c, bg) >= min {
             return c;
         }
-        if v >= 1.0 {
+        if (light_bg && v <= 0.0) || (!light_bg && v >= 1.0) {
             break;
         }
-        v = (v + 0.03).min(1.0);
-        s = (s - 0.01).max(0.55);
+        v = if light_bg { (v - 0.03).max(0.0) } else { (v + 0.03).min(1.0) };
+        s = (s - 0.01).max(0.0);
     }
-    // pure blues stay dim even at full brightness: wash toward white
+    // pure blues stay dim even at the pole: wash toward it until the contrast is there
+    let wash_to = if light_bg { (0.0, 0.0, 0.0) } else { (1.0, 1.0, 1.0) };
     let mut c = from_hsv(h, s, v);
     for _ in 0..20 {
         if contrast(c, bg) >= min {
             break;
         }
-        c = mix(c, (1.0, 1.0, 1.0), 0.06);
+        c = mix(c, wash_to, 0.06);
     }
     c
 }
@@ -395,7 +399,7 @@ fn bright(c: Rgb, fg: Rgb, bg: Rgb) -> Rgb {
 /// Build the full scheme from clusters; monochrome input takes the neutral fallback.
 pub fn build(clusters: &[Cluster], light: bool) -> Colors {
     let base = base_colors(light);
-    let get = |k: &str| base.iter().find(|(n, _)| *n == k).unwrap().1;
+    let get = |k: &str| base.iter().find(|x| x.0 == k).unwrap().1;
     let (bg, fg) = (get("bg"), get("fg"));
     let mut m = Colors::new();
     for (k, v) in &base {
