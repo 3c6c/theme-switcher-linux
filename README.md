@@ -43,10 +43,10 @@ that wallpaper — with colors contrast-checked so they stay readable on every i
 | Program | Mechanism |
 |---|---|
 | alacritty | `import` of the generated TOML fragment (live reload) |
-| polybar | `include-file` of the generated `colors.ini` |
+| polybar | color lines in your config edited in place (tagged); restart via `polybar-msg` or your `launch.sh` |
 | dmenu | `~/.local/bin/dmenu` wrapper passing colors from `shell.sh` |
 | xmonad | XResources + `xmonad --restart` (config reads XRDB at startup) |
-| GTK 3/4 | managed block in `~/.config/gtk-3.0|4.0/gtk.css` |
+| GTK 3/4 | managed block in `~/.config/gtk-3.0|4.0/gtk.css` (created if absent) |
 | dunst | color lines in `dunstrc` edited in place, `dunstctl reload` |
 
 Programs you don't use can be ignored — `thm set` warns and continues if a program or

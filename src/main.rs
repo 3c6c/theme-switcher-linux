@@ -53,6 +53,19 @@ fn dunst_map() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
+/// Config key → palette key for alacritty's color sections.
+fn alacritty_map() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("background", "bg"), ("foreground", "fg"), ("cursor", "accent"),
+        ("black", "surface"), ("white", "fg"),
+        ("red", "red"), ("green", "green"), ("yellow", "yellow"),
+        ("blue", "blue"), ("magenta", "magenta"), ("cyan", "cyan"),
+        ("bright_black", "muted"), ("bright_white", "fg"),
+        ("bright_red", "bright_red"), ("bright_green", "bright_green"), ("bright_yellow", "bright_yellow"),
+        ("bright_blue", "bright_blue"), ("bright_magenta", "bright_magenta"), ("bright_cyan", "bright_cyan"),
+    ]
+}
+
 fn palette_for(wp: &Path, light: bool) -> Result<Colors, String> {
     let cdir = cache_dir();
     if let Some(c) = state::cache_lookup(&cdir, wp, light) {
@@ -86,11 +99,16 @@ fn set(args: &[String]) -> Result<(), String> {
     let p = cfg("alacritty/alacritty.toml");
     if !edit::prepend_line(&p, &format!("import = [\"{sref}/alacritty/alacritty.toml\"]"), &sref)? {
         eprintln!("thm: warning: {} missing, skipped", p.display());
-    }
-    let p = cfg("polybar/config.ini");
-    if !edit::prepend_line(&p, &format!("include-file = {sref}/polybar/colors.ini"), &sref)? {
+    } else if !edit::apply_colors(&p, &sref, &colors, &alacritty_map(), "\"")? {
         eprintln!("thm: warning: {} missing, skipped", p.display());
     }
+    let p = cfg("polybar/config.ini");
+    if !edit::apply_colors_auto(&p, &sref, &colors, "")? {
+        eprintln!("thm: warning: {} missing, skipped", p.display());
+    }
+    // configs with their own [colors] section would hit duplicate keys against the
+    // included section — in-place editing is the mechanism; retract any include we added
+    edit::remove_marked_line(&p, &format!("include-file = {sref}/polybar/colors.ini"), &sref)?;
     let p = cfg("dunst/dunstrc");
     if !edit::apply_colors(&p, &sref, &colors, &dunst_map(), "\"")? {
         eprintln!("thm: warning: {} missing, skipped", p.display());
@@ -98,7 +116,8 @@ fn set(args: &[String]) -> Result<(), String> {
     for (css, frag) in [("gtk-3.0/gtk.css", "gtk/gtk-3.css"), ("gtk-4.0/gtk.css", "gtk/gtk-4.css")] {
         let p = cfg(css);
         let block = std::fs::read_to_string(sdir.join(frag)).unwrap_or_default();
-        if !edit::upsert_css_block(&p, &sref, &block)? {
+        // gtk.css is auto-loaded by GTK; creating it when absent can't overwrite anything
+        if !edit::upsert_css_block(&p, &sref, &block, true)? {
             eprintln!("thm: warning: {} missing, skipped", p.display());
         }
     }

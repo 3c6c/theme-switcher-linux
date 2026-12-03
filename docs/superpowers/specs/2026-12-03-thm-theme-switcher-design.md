@@ -92,20 +92,30 @@ color lines (preserving them, tagged `# thm:` with the state file path they move
 and write the generated value or include path beneath them.** Nothing else in the file
 is modified; the config visibly shows what changed and where the colors now live.
 
-- **alacritty** (`~/.config/alacritty/alacritty.toml`): hardcoded color sections are
-  commented out with the `# thm:` tag; an `import = ["…/state/thm/alacritty/alacritty.toml"]`
-  line (tagged) is added. The import is the custom color path; alacritty live-reloads it.
-- **polybar** (`~/.config/polybar/config.ini`): hardcoded `color*` lines commented out
-  with the tag; `include-file = …/state/thm/polybar/colors.ini` added beneath them.
+- **alacritty** (`~/.config/alacritty/alacritty.toml`): an `import = ["…/state/thm/alacritty/alacritty.toml"]`
+  line (tagged) is added at the top; hardcoded color keys are commented out with the
+  `# thm:` tag and regenerated beneath (the import is the custom color path; alacritty
+  live-reloads it).
+- **polybar** (`~/.config/polybar/config.ini`): hardcoded color lines (any key, via a
+  name→role heuristic for custom names like `primary`/`surface0`/`teal`) are commented
+  out with the tag and regenerated in place. No include-file: configs that define their
+  own `[colors]` section would hit duplicate-key errors against an included section.
+  Reload is `polybar-msg cmd restart`, falling back to the conventional
+  `~/.config/polybar/launch.sh` (fire-and-forget, null stdio — a daemonized bar must not
+  hold our pipes open).
+- **Tag placement.** Tag and marker comments sit on their own lines, never trailing a
+  generated value: parsers (polybar's `include-file`, dunst's values) reject or misparse
+  trailing comments. Generated lines are bare `key = value`, identified by the marker
+  `# thm: <state path>` directly above.
 - **dunst** (`~/.config/dunst/dunstrc`): color lines (`foreground`, `background`,
-  `separator_color`, `frame_color`, urgency colors) commented out with the tag pointing
+  `frame_color`, `separator_color`, urgency colors) commented out with the tag pointing
   at `…/state/thm/dunst/dunstrc` (fully rendered there), and the new values written in
   place of the originals so dunst keeps working without `-conf`. Before the first-ever
   edit, a one-time `dunstrc.bak` is created and never overwritten or deleted afterward.
 - **GTK 3/4** (`~/.config/gtk-{3.0,4.0}/gtk.css`): managed block appended between
   `/* BEGIN thm */` / `/* END thm */` markers (the block is last, so it wins the
-  cascade); existing content is never removed or reordered. The block notes the state
-  path it mirrors.
+  cascade); the file is created if absent — it is GTK's only theming mechanism and
+  creating it cannot overwrite anything. The block notes the state path it mirrors.
 - **xmonad.hs is never touched by the tool.** It receives a one-time manual patch during
   implementation (hardcoded colors commented out, replaced by XResources lookups),
   reviewed with the user before application. `thm set` only runs `xrdb -merge` +
