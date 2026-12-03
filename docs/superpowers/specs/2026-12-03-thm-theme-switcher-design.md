@@ -132,6 +132,7 @@ is modified; the config visibly shows what changed and where the colors now live
 
 | Step | Command | Failure |
 |---|---|---|
+| wallpaper | `feh --bg-fill <wallpaper> <wallpaper>` (feh also rewrites `~/.fehbg`, which xinitrc re-runs at login for persistence) | warning |
 | xrdb merge | `xrdb -merge ~/.local/state/thm/xresources/colors.xresources` | warning |
 | xmonad | `xmonad --restart` | warning |
 | polybar | `polybar-msg cmd restart` | warning |

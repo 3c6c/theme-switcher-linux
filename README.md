@@ -34,9 +34,11 @@ that wallpaper — with colors contrast-checked so they stay readable on every i
    ├── dunst/dunstrc               # rendered dunst colors
    └── gtk/gtk-3.css, gtk-4.css    # copied into ~/.config/gtk-3.0|4.0/gtk.css
    ```
-3. **Reload** — `xrdb -merge`, `xmonad --restart`, `polybar-msg cmd restart`,
-   `dunstctl reload`. alacritty live-reloads its import; GTK apps pick the colors up on
-   their next launch; dmenu reads colors at each invocation.
+3. **Reload** — `feh --bg-fill` sets the wallpaper itself (and rewrites `~/.fehbg`, so
+   the choice survives reboots), then `xrdb -merge`, `xmonad --restart`,
+   `polybar-msg cmd restart` / your `launch.sh`, `dunstctl reload`. alacritty
+   live-reloads its import; GTK apps pick the colors up on their next launch; dmenu
+   reads colors at each invocation.
 
 ## Supported programs
 

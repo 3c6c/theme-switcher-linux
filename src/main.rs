@@ -8,6 +8,7 @@ mod state;
 
 use extract::Colors;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const USAGE: &str = "usage: thm set <wallpaper> [--light]\n       thm current\n       thm show <wallpaper> [--light]";
 
@@ -88,6 +89,18 @@ fn wallpaper_arg(args: &[String]) -> Result<PathBuf, String> {
     std::fs::canonicalize(a).map_err(|_| format!("no such wallpaper: {a}"))
 }
 
+/// Set the desktop background with feh (passes the path twice, one image per display,
+/// matching the pattern xinitrc used before). feh also rewrites ~/.fehbg, which
+/// xinitrc re-runs at login — that is the persistence mechanism.
+fn set_wallpaper(wp: &Path) {
+    let wps = wp.to_string_lossy().into_owned();
+    match Command::new("feh").args(["--bg-fill", &wps, &wps]).output() {
+        Ok(o) if o.status.success() => {}
+        Ok(_) => eprintln!("thm: warning: feh failed to set the background"),
+        Err(_) => eprintln!("thm: warning: feh not found, background not changed"),
+    }
+}
+
 fn set(args: &[String]) -> Result<(), String> {
     let light = args.iter().any(|a| a == "--light");
     let wp = wallpaper_arg(args)?;
@@ -96,6 +109,7 @@ fn set(args: &[String]) -> Result<(), String> {
     state::write_state(&sdir, &wp, light, &colors).map_err(|e| e.to_string())?;
 
     let sref = sdir.to_string_lossy().into_owned();
+    set_wallpaper(&wp);
     let p = cfg("alacritty/alacritty.toml");
     if !edit::prepend_line(&p, &format!("import = [\"{sref}/alacritty/alacritty.toml\"]"), &sref)? {
         eprintln!("thm: warning: {} missing, skipped", p.display());
