@@ -1,0 +1,9 @@
+# Rust build artifacts
+/target
+
+# Third-party reference files (borrowed from the deskstation project, not ours to publish)
+/palette.rs
+/theme.rs
+
+# Local agent skills, not part of the project
+/.agents/
