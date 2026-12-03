@@ -1,4 +1,5 @@
 mod color;
+mod edit;
 mod extract;
 mod state;
 
