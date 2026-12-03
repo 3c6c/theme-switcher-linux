@@ -99,7 +99,7 @@ fn bright(c: Rgb, fg: Rgb, bg: Rgb) -> Rgb {
 }
 
 /// Build the full scheme from clusters; monochrome input takes the neutral fallback.
-pub fn build(clusters: &[Cluster], light: bool) -> Colors {
+fn build(clusters: &[Cluster], light: bool) -> Colors {
     let base = base_colors(light);
     let get = |k: &str| base.iter().find(|x| x.0 == k).unwrap().1;
     let (bg, fg) = (get("bg"), get("fg"));
