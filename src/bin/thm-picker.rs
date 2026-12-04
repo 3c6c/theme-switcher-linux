@@ -258,12 +258,17 @@ impl eframe::App for App {
                             let is_applying = self.applying.as_deref() == Some(p.as_path());
                             let name = p.file_stem().and_then(|s| s.to_str()).unwrap_or("?").to_string();
                             let resp = if let Some(t) = self.thumbs.get(p) {
-                                let img = egui::ImageButton::new(t).tint(if is_applying {
-                                    egui::Color32::from_rgb(160, 160, 160)
-                                } else {
-                                    egui::Color32::WHITE
-                                });
-                                ui.add_sized([220.0, 124.0], img)
+                                // add_sized does not scale image widgets — max_size does
+                                ui.add(
+                                    egui::Image::from_texture(t)
+                                        .max_size(egui::vec2(220.0, 124.0))
+                                        .sense(egui::Sense::click())
+                                        .tint(if is_applying {
+                                            egui::Color32::from_rgb(160, 160, 160)
+                                        } else {
+                                            egui::Color32::WHITE
+                                        }),
+                                )
                             } else {
                                 ui.add_sized([220.0, 124.0], egui::Button::new("…"))
                             };
@@ -323,53 +328,84 @@ fn start_xembed_tray(shared: Arc<Shared>) {
             return;
         }
 
-        let wid = conn.generate_id().unwrap();
-        let green = (0x29 << 16) | (0xbf << 8) | 0x64;
-        conn.create_window(
-            0, // COPY_DEPTH_FROM_PARENT
-            wid,
-            screen.root,
-            -40,
-            -40,
-            22,
-            22,
-            0,
-            WindowClass::INPUT_OUTPUT,
-            screen.root_visual,
-            &CreateWindowAux::new()
-                .background_pixel(green)
-                .event_mask(EventMask::BUTTON_PRESS | EventMask::STRUCTURE_NOTIFY),
-        )
-        .unwrap();
-        // XEMBED: version 0, flags XEMBED_MAPPED
-        use x11rb::wrapper::ConnectionExt as _;
-        conn.change_property32(PropMode::REPLACE, wid, xembed_info, xembed_info, &[0u32, 1u32]).unwrap();
-        // SYSTEM_TRAY_REQUEST_DOCK = 0
-        conn.send_event(
-            false,
-            owner,
-            EventMask::NO_EVENT,
-            {
-                let mut bytes = [0u8; 20];
-                for (i, v) in [0u32, 0, wid, 0, 0].iter().enumerate() {
-                    bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_ne_bytes());
-                }
-                ClientMessageEvent::new(32, wid, opcode, bytes)
-            },
-        )
-        .unwrap();
-        conn.flush();
-
+        // one cycle per tray (bar) lifetime; bars restart on every `thm set`
         loop {
-            match conn.wait_for_event() {
-                Ok(x11rb::protocol::Event::ButtonPress(_)) => {
-                    shared.toggle.store(true, Ordering::Relaxed);
-                    shared.repaint();
+            eprintln!("thm-picker: waiting for tray selection owner…");
+            let owner = loop {
+                let o = conn.get_selection_owner(sel).unwrap().reply().unwrap().owner;
+                if o != x11rb::NONE {
+                    break o;
                 }
-                Ok(x11rb::protocol::Event::DestroyNotify(_)) => return, // bar died; icon gone with it
-                Ok(_) => {}
-                Err(_) => return,
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            };
+
+            let wid = conn.generate_id().unwrap();
+            let green = (0x29 << 16) | (0xbf << 8) | 0x64;
+            conn.create_window(
+                0, // COPY_DEPTH_FROM_PARENT
+                wid,
+                screen.root,
+                -40,
+                -40,
+                22,
+                22,
+                0,
+                WindowClass::INPUT_OUTPUT,
+                screen.root_visual,
+                &CreateWindowAux::new()
+                    .background_pixel(green)
+                    .event_mask(EventMask::BUTTON_PRESS | EventMask::STRUCTURE_NOTIFY),
+            )
+            .unwrap();
+            // XEMBED: version 0, flags XEMBED_MAPPED
+            use x11rb::wrapper::ConnectionExt as _;
+            conn.change_property32(PropMode::REPLACE, wid, xembed_info, xembed_info, &[0u32, 1u32]).unwrap();
+            // SYSTEM_TRAY_REQUEST_DOCK = 0
+            conn.send_event(
+                false,
+                owner,
+                EventMask::NO_EVENT,
+                {
+                    let mut bytes = [0u8; 20];
+                    for (i, v) in [0u32, 0, wid, 0, 0].iter().enumerate() {
+                        bytes[i * 4..i * 4 + 4].copy_from_slice(&v.to_ne_bytes());
+                    }
+                    ClientMessageEvent::new(32, wid, opcode, bytes)
+                },
+            )
+            .unwrap();
+            conn.flush().ok();
+            eprintln!("thm-picker: icon 0x{wid:x} docked into tray 0x{owner:x}");
+
+            // serve until the bar dies: X reparents our icon back to root then
+            // (ReparentNotify with parent = root) — destroy and dock a fresh one
+            let mut docked = true;
+            while docked {
+                match conn.wait_for_event() {
+                    Ok(x11rb::protocol::Event::ButtonPress(_)) => {
+                        shared.toggle.store(true, Ordering::Relaxed);
+                        shared.repaint();
+                    }
+                    Ok(x11rb::protocol::Event::ReparentNotify(ev)) => {
+                        eprintln!("thm-picker: reparent of 0x{wid:x} to 0x{:x}", ev.parent);
+                        if ev.parent == screen.root {
+                            docked = false;
+                        }
+                    }
+                    Ok(x11rb::protocol::Event::DestroyNotify(_)) => {
+                        eprintln!("thm-picker: icon 0x{wid:x} destroyed externally");
+                        docked = false;
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        eprintln!("thm-picker: event loop error: {e}");
+                        docked = false;
+                    }
+                }
             }
+            let _ = conn.destroy_window(wid);
+            conn.flush().ok();
+            std::thread::sleep(std::time::Duration::from_millis(300));
         }
     });
 }
